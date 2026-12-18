@@ -16,21 +16,44 @@ from app.models import PriceBar, Stock
 _UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
 
+_SP500_SOURCES = [
+    # datahub.io-maintained CSV mirror, kept current. Used first because
+    # Wikipedia's bot detection 403s cloud datacenter IPs.
+    (
+        "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv",
+        "csv",
+    ),
+    (
+        "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies",
+        "wiki",
+    ),
+]
+
+
 def fetch_sp500_symbols() -> list[tuple[str, str, str, str]]:
-    """Fetch current S&P 500 constituents from Wikipedia. Returns (symbol, name, sector, industry)."""
-    url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
-    resp = httpx.get(url, headers={"User-Agent": _UA}, timeout=30.0, follow_redirects=True)
-    resp.raise_for_status()
-    tables = pd.read_html(StringIO(resp.text))
-    df = tables[0]
-    out: list[tuple[str, str, str, str]] = []
-    for _, row in df.iterrows():
-        symbol = str(row["Symbol"]).replace(".", "-")
-        name = str(row.get("Security", ""))
-        sector = str(row.get("GICS Sector", ""))
-        industry = str(row.get("GICS Sub-Industry", ""))
-        out.append((symbol, name, sector, industry))
-    return out
+    """Fetch current S&P 500 constituents. Returns (symbol, name, sector, industry)."""
+    last_err: Exception | None = None
+    for url, kind in _SP500_SOURCES:
+        try:
+            resp = httpx.get(url, headers={"User-Agent": _UA}, timeout=30.0, follow_redirects=True)
+            resp.raise_for_status()
+            if kind == "csv":
+                df = pd.read_csv(StringIO(resp.text))
+            else:
+                df = pd.read_html(StringIO(resp.text))[0]
+            out: list[tuple[str, str, str, str]] = []
+            for _, row in df.iterrows():
+                symbol = str(row["Symbol"]).replace(".", "-")
+                name = str(row.get("Security", ""))
+                sector = str(row.get("GICS Sector", ""))
+                industry = str(row.get("GICS Sub-Industry", ""))
+                out.append((symbol, name, sector, industry))
+            if out:
+                return out
+        except Exception as ex:
+            last_err = ex
+            continue
+    raise RuntimeError(f"All S&P 500 sources failed; last error: {last_err}")
 
 
 def upsert_universe(db: Session, rows: list[tuple[str, str, str, str]]) -> int:
