@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: us-momentum-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: DATABASE_URL
+        value: sqlite:///./data/momentum.db
+      - key: CORS_ORIGINS
+        sync: false

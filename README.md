@@ -120,6 +120,38 @@ frontend/
 - **Risk-free rate = 0%** for Sharpe/Sortino.
 - **Daily bars only**; execution assumed at close of the rebalance day.
 
+## Deployment
+
+The repo is set up to deploy as two services:
+
+- **Frontend → Vercel** (static Vite build, free tier)
+- **Backend → Render** (Python web service, free tier, uses the included `render.yaml` blueprint)
+
+### Deploying the backend (Render)
+
+1. Sign in to [Render](https://render.com) with your GitHub account.
+2. **New → Blueprint** → select this repo. Render reads `render.yaml` and provisions `us-momentum-api`.
+3. In the service's **Environment** tab, set `CORS_ORIGINS` to your Vercel URL once you have it (e.g. `https://us-momentum-strategy.vercel.app`).
+4. First deploy takes ~5 min. Note the service URL (e.g. `https://us-momentum-api.onrender.com`).
+
+### Deploying the frontend (Vercel)
+
+1. Sign in to [Vercel](https://vercel.com) with your GitHub account.
+2. **Add New → Project** → import this repo.
+3. Set **Root Directory** to `frontend`. Vercel auto-detects Vite.
+4. Add an environment variable: `VITE_API_BASE_URL` = your Render URL from above.
+5. Deploy. First deploy takes ~1 min.
+
+### First visit
+
+The Render service starts with an empty database. Open the Vercel URL, go to the **Backtest** tab, click **Refresh universe** then **Fetch prices** (~15 min). After that the app works end-to-end.
+
+### Free-tier caveats
+
+- Render's free tier sleeps after 15 min idle; first request after sleep takes ~30 s to wake.
+- The SQLite database on Render free is **ephemeral** — it may be wiped on a redeploy. Re-fetch prices after a redeploy. For persistent storage, upgrade to Render's Starter plan ($7/mo) and mount a persistent disk at `/opt/render/project/src/backend/data`.
+- Yahoo Finance occasionally rate-limits cloud IPs. If a fetch fails, retry.
+
 ## Disclaimer
 
 Personal research project. Not investment advice. Past backtest performance does not predict future results.
